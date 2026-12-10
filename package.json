@@ -1,0 +1,15 @@
+{
+  "name": "flyrank-be01-task-api",
+  "version": "1.0.0",
+  "description": "FlyRank Backend AI Engineering - W2 A1: a to-do list CRUD API with in-memory storage and Swagger UI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["flyrank", "express", "crud", "swagger"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "swagger-ui-express": "^5.0.1"
+  }
+}
