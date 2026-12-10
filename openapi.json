@@ -1,0 +1,105 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Task API",
+    "version": "1.0",
+    "description": "A small to-do list API with in-memory storage. Built for the FlyRank Backend AI Engineering track, week 2 assignment BE-01."
+  },
+  "servers": [{ "url": "http://localhost:3000" }],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Describe the API",
+        "responses": { "200": { "description": "API name, version and endpoint list" } }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": { "200": { "description": "Status and uptime" } }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "summary": "List tasks",
+        "parameters": [
+          { "name": "done", "in": "query", "schema": { "type": "boolean" }, "description": "Filter by completion state" },
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Case-insensitive substring match on the title" }
+        ],
+        "responses": { "200": { "description": "Array of tasks" } }
+      },
+      "post": {
+        "summary": "Create a task",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": { "title": { "type": "string", "example": "Buy milk" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Task created" },
+          "400": { "description": "Missing or empty title" }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "get": {
+        "summary": "Get one task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": { "description": "The task" },
+          "404": { "description": "No task with that id" }
+        }
+      },
+      "put": {
+        "summary": "Update a task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string", "example": "Buy oat milk" },
+                  "done": { "type": "boolean", "example": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated task" },
+          "400": { "description": "Empty or invalid body" },
+          "404": { "description": "No task with that id" }
+        }
+      },
+      "delete": {
+        "summary": "Delete a task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "204": { "description": "Deleted, empty body" },
+          "404": { "description": "No task with that id" }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "Count tasks by state",
+        "responses": { "200": { "description": "total, done and open counts" } }
+      }
+    },
+    "/reset": {
+      "post": {
+        "summary": "Restore the three example tasks",
+        "responses": { "200": { "description": "The seeded list" } }
+      }
+    }
+  }
+}
