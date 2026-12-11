@@ -1,3 +1,6 @@
+// Superseded: this is the A2 (BE-02) SQLite storage module. In A3 (BE-04) storage moved to
+// PostgreSQL and the live module is repository.js. Nothing imports this file any more; it is kept
+// as the record of the SQLite stage, and better-sqlite3 is no longer a dependency.
 // Storage layer: everything that touches SQLite lives here.
 const path = require('path');
 const Database = require('better-sqlite3');
