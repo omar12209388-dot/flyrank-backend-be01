@@ -1,7 +1,7 @@
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const openapi = require('./openapi.json');
-const { db, DB_PATH } = require('./db');
+const { db, DB_PATH, seeded } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,18 +21,11 @@ const statements = {
   all: db.prepare('SELECT * FROM tasks ORDER BY id'),
   byId: db.prepare('SELECT * FROM tasks WHERE id = ?'),
   insert: db.prepare('INSERT INTO tasks (title, done) VALUES (?, ?)'),
+  update: db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?'),
+  remove: db.prepare('DELETE FROM tasks WHERE id = ?'),
+  stats: db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(done), 0) AS done FROM tasks'),
+  clear: db.prepare('DELETE FROM tasks'),
 };
-
-// Create writes to SQLite now. Update, delete and the extras are still the Assignment 1
-// in-memory code; stage 3 moves them over.
-const seed = () => [
-  { id: 1, title: 'Read the FlyRank week 2 brief', done: true },
-  { id: 2, title: 'Build the first CRUD endpoint', done: false },
-  { id: 3, title: 'Push the repo and submit', done: false },
-];
-let tasks = seed();
-
-const findTask = (id) => tasks.find((t) => t.id === id);
 
 // Stage 1: front door + health
 app.get('/', (req, res) => {
@@ -49,7 +42,21 @@ app.get('/health', (req, res) => {
 
 // Stage 1: read from the database
 app.get('/tasks', (req, res) => {
-  res.json(statements.all.all().map(toTask));
+  const { done, search } = req.query;
+  const where = [];
+  const params = {};
+
+  if (done === 'true' || done === 'false') {
+    where.push('done = @done');
+    params.done = done === 'true' ? 1 : 0;
+  }
+  if (typeof search === 'string' && search.trim() !== '') {
+    where.push('title LIKE @needle');
+    params.needle = `%${search.trim()}%`;
+  }
+
+  const sql = `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id`;
+  res.json(db.prepare(sql).all(params).map(toTask));
 });
 
 app.get('/tasks/:id', (req, res) => {
@@ -70,10 +77,11 @@ app.post('/tasks', (req, res) => {
   res.status(201).json(toTask(statements.byId.get(info.lastInsertRowid)));
 });
 
+// Stage 3: update + delete with SQL
 app.put('/tasks/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const task = findTask(id);
-  if (!task) return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  const id = asId(req.params.id);
+  const row = id === null ? null : statements.byId.get(id);
+  if (!row) return res.status(404).json({ error: `Task ${req.params.id} not found` });
 
   const { title, done } = req.body || {};
   const hasTitle = title !== undefined;
@@ -89,28 +97,41 @@ app.put('/tasks/:id', (req, res) => {
     return res.status(400).json({ error: 'done must be true or false' });
   }
 
-  if (hasTitle) task.title = title.trim();
-  if (hasDone) task.done = done;
-  res.json(task);
+  statements.update.run(
+    hasTitle ? title.trim() : row.title,
+    hasDone ? (done ? 1 : 0) : row.done,
+    id,
+  );
+  res.json(toTask(statements.byId.get(id)));
 });
 
 app.delete('/tasks/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const index = tasks.findIndex((t) => t.id === id);
-  if (index === -1) return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  const id = asId(req.params.id);
+  if (id === null) return res.status(404).json({ error: `Task ${req.params.id} not found` });
 
-  tasks.splice(index, 1);
+  const info = statements.remove.run(id);
+  if (info.changes === 0) return res.status(404).json({ error: `Task ${req.params.id} not found` });
   res.status(204).send();
 });
 
+// Optional extras, now computed by the database
 app.get('/stats', (req, res) => {
-  const done = tasks.filter((t) => t.done).length;
-  res.json({ total: tasks.length, done, open: tasks.length - done });
+  const { total, done } = statements.stats.get();
+  res.json({ total, done, open: total - done });
 });
 
 app.post('/reset', (req, res) => {
-  tasks = seed();
-  res.json(tasks);
+  const reset = db.transaction(() => {
+    statements.clear.run();
+    const insert = statements.insert;
+    for (const [title, done] of [
+      ['Read the FlyRank week 2 brief', 1],
+      ['Build the first CRUD endpoint', 0],
+      ['Push the repo and submit', 0],
+    ]) insert.run(title, done);
+  });
+  reset();
+  res.json(statements.all.all().map(toTask));
 });
 
 app.use((req, res) => {
@@ -119,7 +140,7 @@ app.use((req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Task API listening on http://localhost:${PORT} (docs at /docs)`);
-  console.log(`SQLite file: ${DB_PATH}`);
+  console.log(`SQLite file: ${DB_PATH}${seeded ? ` (seeded ${seeded} example tasks)` : ''}`);
 });
 
 module.exports = app;
