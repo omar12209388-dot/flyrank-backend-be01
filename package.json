@@ -1,14 +1,15 @@
 {
   "name": "flyrank-be01-task-api",
-  "version": "1.0.0",
-  "description": "FlyRank Backend AI Engineering - W2 A1: a to-do list CRUD API with in-memory storage and Swagger UI",
+  "version": "1.1.0",
+  "description": "FlyRank Backend AI Engineering - W2 A1 + W3 A2: a to-do list CRUD API on Node/Express, now backed by SQLite",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "keywords": ["flyrank", "express", "crud", "swagger"],
+  "keywords": ["flyrank", "express", "crud", "sqlite", "better-sqlite3"],
   "license": "MIT",
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "express": "^4.19.2",
     "swagger-ui-express": "^5.0.1"
   }
